@@ -1,13 +1,15 @@
-# Система мониторинга скорости перемешивания
+# Система мониторинга температуры пара
 
 ## 📝 Описание проекта
-Программа предназначена для мониторинга технологического процесса. Она преобразует измеряемое значение параметра $X$ (скорость перемешивания) в нормированный показатель качества $Q(X)$, проводит оперативный контроль состояния системы и выполняет статистический анализ массива измерений на предмет попадания в заданный допуск.
+Программа предназначена для мониторинга технологического процесса. Она преобразует измеряемое значение параметра $X$ (температура пара) в нормированный показатель качества $Q(X)$, проводит оперативный контроль состояния системы и выполняет статистический анализ последних измерений (скользящее окно из $N$ значений) на предмет попадания в допуск.
+
+**Статистический интервал совпадает с допуском оперативного контроля:** значение считается попавшим в интервал, если $Q \in [Q_0 - \Delta;\ Q_0 + \Delta]$ (границы включены). Отдельный статистический интервал в программе не задаётся, поэтому состояние «норма» в таблице и «попадание в норму» в статистике определяются одним и тем же условием. Здесь $Q_0$ – целевое значение, $\Delta$ – допуск (по умолчанию $Q_0 = 50$, $\Delta = 5$).
 
 ## ⚙️ Входные данные
-- **Параметр $X$**: показатель скорости перемешивания (в условных единицах).
+- **Параметр $X$**: температура пара (в условных единицах).
 - **Диапазон $X$**: любое вещественное число ($X \in \mathbb{R}$).
-- **Формат файла**: одно значение $X$ в строке, дробная часть отделяется точкой. Пустые строки (и строки из одних пробелов) пропускаются, некорректные подсчитываются и выводятся предупреждением в `stderr`.
-- **Источник данных**: файл или стандартный ввод `stdin` (имя `-` или пустое имя).
+- **Формат файла**: числа, разделённые пробелами или переводами строк (обычно одно значение в строке), дробная часть отделяется точкой. Пустые строки и лишние пробелы пропускаются сами. Слово, которое не является числом (а также `inf` и `nan`, их отсекает `isfinite`), пропускается и учитывается как некорректная запись (предупреждение выводится в `stderr`).
+- **Источник данных**: файл или стандартный ввод `stdin` (имя `-`).
 - **Обоснование корректности формулы на всех участках**:
   1. При $X < 140$ используется квадратичная функция, которая определена для всех вещественных чисел.
   2. При $140 \le X \le 180$ вычисляется квадратный корень из выражения $(X - 160 + 20)$, что математически тождественно $(X - 140)$. Поскольку $X \ge 140$, подкоренное выражение всегда $\ge 0$, и корень извлекается корректно.
@@ -38,244 +40,37 @@ $$
 
 ## 📊 Блок-схемы алгоритма
 
-Блок-схема X → f(X) → Q → CONTROL → STATE   
-<img width="2231" height="2702" alt="image" src="https://github.com/user-attachments/assets/407b71cd-4e54-48d8-8a7e-7f26beab85cb" />
-[flowchart_quality.drawio](https://github.com/user-attachments/files/36554213/flowchart_quality.drawio)
-[Uploading flowch<?xml version='1.0' encoding='utf-8'?>
-<mxfile host="app.diagrams.net" modified="2026-12-18T15:00:00.000Z" agent="ChatGPT" version="24.7.17" type="device">
-  <diagram id="quality_calculation" name="quality_calculation">
-    <mxGraphModel dx="1200" dy="1600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="1450" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="start" value="НАЧАЛО" style="ellipse;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="460" y="30" width="180" height="60" as="geometry" />
-        </mxCell>
-        <mxCell id="input" value="Ввод значения X" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="400" y="140" width="300" height="75" as="geometry" />
-        </mxCell>
-        <mxCell id="d1" value="X &amp;lt; 140?" style="rhombus;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="440" y="270" width="220" height="115" as="geometry" />
-        </mxCell>
-        <mxCell id="f1" value="Q = (X − 140)² / 18 + 8" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="45" y="480" width="330" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="d2" value="X ≤ 180?" style="rhombus;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="440" y="475" width="220" height="115" as="geometry" />
-        </mxCell>
-        <mxCell id="f2" value="Q = 2 · √(X − 140) + 42" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="280" y="700" width="360" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="f3" value="Q = 3 · (X − 180) + 60" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="700" y="700" width="360" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="join" value="Получено значение Q" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="420" y="890" width="260" height="70" as="geometry" />
-        </mxCell>
-        <mxCell id="control" value="Проверка Q на попадание&lt;br&gt;в допустимый диапазон" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="370" y="1010" width="360" height="90" as="geometry" />
-        </mxCell>
-        <mxCell id="output" value="Вывод Q и кода состояния" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="330" y="1150" width="440" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="end" value="КОНЕЦ" style="ellipse;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="460" y="1280" width="180" height="60" as="geometry" />
-        </mxCell>
-        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="start" target="input">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="input" target="d1">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e3" value="Да" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="d1" target="f1">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e4" value="Нет" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="d1" target="d2">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e5" value="Да" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="d2" target="f2">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e6" value="Нет" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="d2" target="f3">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="f1" target="join">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="f2" target="join">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="f3" target="join">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="join" target="control">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="control" target="output">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="output" target="end">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
-</mxfile>art_quality.drawio…]()
+Блок-схемы выполнены в draw.io. Исходники (`.drawio`) лежат в `docs/drawio/`, их можно открыть и изменить на [app.diagrams.net](https://app.diagrams.net). Картинки хранятся в самом репозитории (`docs/`).
 
+### 1. Обработка одного измерения: X → f(X) → Q → CONTROL → STATE
 
-Блок-схема Q[] → заданный интервал → STATISTICS   
-<img width="2163" height="2343" alt="image" src="https://github.com/user-attachments/assets/5ffd2502-7472-42e3-8902-e5f87b65e97f" />
-[flowchart_statistics.drawio](https://github.com/user-attachments/files/36554229/flowchart_statistics.drawio)
-[Uploading <?xml version='1.0' encoding='utf-8'?>
-<mxfile host="app.diagrams.net" modified="2026-12-18T15:00:00.000Z" agent="ChatGPT" version="24.7.17" type="device">
-  <diagram id="statistics_analysis" name="statistics_analysis">
-    <mxGraphModel dx="1200" dy="1600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1250" pageHeight="1300" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="start" value="НАЧАЛО" style="ellipse;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="460" y="30" width="180" height="60" as="geometry" />
-        </mxCell>
-        <mxCell id="input" value="Ввод массива Q[]&lt;br&gt;и границ интервала" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="390" y="130" width="320" height="90" as="geometry" />
-        </mxCell>
-        <mxCell id="init" value="i = 0&lt;br&gt;count = 0" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="430" y="270" width="240" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="loop" value="i &amp;lt; N?" style="rhombus;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="445" y="400" width="210" height="115" as="geometry" />
-        </mxCell>
-        <mxCell id="check" value="Q[i] входит в&lt;br&gt;заданный интервал?" style="rhombus;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="390" y="610" width="320" height="140" as="geometry" />
-        </mxCell>
-        <mxCell id="inc" value="count = count + 1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="50" y="875" width="270" height="75" as="geometry" />
-        </mxCell>
-        <mxCell id="next" value="i = i + 1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="450" y="1040" width="220" height="75" as="geometry" />
-        </mxCell>
-        <mxCell id="pct" value="P = count / N · 100%" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="800" y="820" width="320" height="75" as="geometry" />
-        </mxCell>
-        <mxCell id="output" value="Вывод count и P" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="800" y="980" width="320" height="75" as="geometry" />
-        </mxCell>
-        <mxCell id="end" value="КОНЕЦ" style="ellipse;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="870" y="1120" width="180" height="60" as="geometry" />
-        </mxCell>
-        <mxCell id="f1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="start" target="input">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="input" target="init">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="init" target="loop">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f4" value="Да" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="loop" target="check">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f5" value="Нет" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="loop" target="pct">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f6" value="Да" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="check" target="inc">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f7" value="Нет" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="check" target="next">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="inc" target="next">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="next" target="loop">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="pct" target="output">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="output" target="end">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
-</mxfile>flowchart_statistics.drawio…]()
-<?xml version='1.0' encoding='utf-8'?>
-<mxfile host="app.diagrams.net" modified="2026-12-18T15:00:00.000Z" agent="ChatGPT" version="24.7.17" type="device">
-  <diagram id="statistics_analysis" name="statistics_analysis">
-    <mxGraphModel dx="1200" dy="1600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1250" pageHeight="1300" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="start" value="НАЧАЛО" style="ellipse;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="460" y="30" width="180" height="60" as="geometry" />
-        </mxCell>
-        <mxCell id="input" value="Ввод массива Q[]&lt;br&gt;и границ интервала" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="390" y="130" width="320" height="90" as="geometry" />
-        </mxCell>
-        <mxCell id="init" value="i = 0&lt;br&gt;count = 0" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="430" y="270" width="240" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="loop" value="i &amp;lt; N?" style="rhombus;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="445" y="400" width="210" height="115" as="geometry" />
-        </mxCell>
-        <mxCell id="check" value="Q[i] входит в&lt;br&gt;заданный интервал?" style="rhombus;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="390" y="610" width="320" height="140" as="geometry" />
-        </mxCell>
-        <mxCell id="inc" value="count = count + 1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="50" y="875" width="270" height="75" as="geometry" />
-        </mxCell>
-        <mxCell id="next" value="i = i + 1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="450" y="1040" width="220" height="75" as="geometry" />
-        </mxCell>
-        <mxCell id="pct" value="P = count / N · 100%" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="800" y="820" width="320" height="75" as="geometry" />
-        </mxCell>
-        <mxCell id="output" value="Вывод count и P" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="800" y="980" width="320" height="75" as="geometry" />
-        </mxCell>
-        <mxCell id="end" value="КОНЕЦ" style="ellipse;whiteSpace=wrap;html=1;strokeColor=#000000;fillColor=#FFFFFF;fontColor=#000000;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
-          <mxGeometry x="870" y="1120" width="180" height="60" as="geometry" />
-        </mxCell>
-        <mxCell id="f1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="start" target="input">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="input" target="init">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="init" target="loop">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f4" value="Да" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="loop" target="check">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f5" value="Нет" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="loop" target="pct">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f6" value="Да" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="check" target="inc">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f7" value="Нет" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="check" target="next">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="inc" target="next">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="next" target="loop">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="pct" target="output">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="f11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#000000;fontColor=#000000;strokeWidth=2;fontSize=15;" edge="1" parent="1" source="output" target="end">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
-</mxfile>
-<img width="2600" height="3300" alt="program_start_menu_data_source" src="https://github.com/user-attachments/assets/7979fc0e-1fc2-4fe3-b057-63a55325f53d" />
-[flowchart_statistics.drawio](https://github.com/user-attachments/files/36554415/flowchart_statistics.drawio)
+![1. Обработка одного измерения: X → f(X) → Q → CONTROL → STATE](docs/flowchart-1-measurement.png)
+
+Исходник: [`docs/drawio/flowchart-1-measurement.drawio`](docs/drawio/flowchart-1-measurement.drawio)
+
+### 2. Статистика по окну: Q[] → заданный интервал → STATISTICS
+
+![2. Статистика по окну: Q[] → заданный интервал → STATISTICS](docs/flowchart-2-statistics.png)
+
+Исходник: [`docs/drawio/flowchart-2-statistics.drawio`](docs/drawio/flowchart-2-statistics.drawio)
+
+### 3. Главное меню и диалог с пользователем
+
+![3. Главное меню и диалог с пользователем](docs/flowchart-3-menu.png)
+
+Исходник: [`docs/drawio/flowchart-3-menu.drawio`](docs/drawio/flowchart-3-menu.drawio)
+
+### 4. Чтение источника данных (файл или stdin)
+
+![4. Чтение источника данных (файл или stdin)](docs/flowchart-4-source.png)
+
+Исходник: [`docs/drawio/flowchart-4-source.drawio`](docs/drawio/flowchart-4-source.drawio)
+
+## 🖼️ Скриншот работы
+
+Запуск программы, пункт меню «Обработать файл измерений» для `test_data.txt`:
+
+![Обработка test_data.txt](docs/screenshot.png)
 
 ## 💻 Структура программы
 Исходные файлы лежат в папке `KP_v_2`:
@@ -286,6 +81,8 @@ $$
 
 Функции расчёта и контроля ничего не выводят и не запрашивают. Все функции, кроме `main`, снабжены документирующими комментариями (Doxygen).
 
+Решение использует только материал 1-го семестра: `printf`, `scanf`/`fscanf`, `fopen`/`fclose`, `strcmp`, `snprintf`, `sqrt`, `fabs`, структуры, `enum`, указатели в параметрах.
+
 Настройки:
 - `init_config` – настройки по умолчанию.
 
@@ -294,7 +91,7 @@ $$
 - `calc_deviation` – на сколько $Q$ выходит за диапазон (знак показывает направление);
 - `control_state` – проверка попадания $Q$ в диапазон $[Q_0 - \Delta; Q_0 + \Delta]$ (возвращает код состояния);
 - `add_to_window` – скользящее окно FIFO на кольцевом буфере (без сдвига элементов);
-- `calc_statistics` – среднее значение, число и процент попаданий в интервал.
+- `calc_statistics` – среднее значение, число и процент попаданий в интервал $[Q_0 - \Delta; Q_0 + \Delta]$ (тот же допуск, что и в `control_state`).
 
 Вывод и обработка источника:
 - `print_result(x, q, cfg)` – строка таблицы; сама определяет состояние и величину выхода за допуск (выше/ниже);
@@ -305,10 +102,10 @@ $$
 
 ## 🖥️ Управление программой
 Меню программы:
-1. Обработать файл измерений.
-2. Обработать стандартный ввод (`stdin`): значения вводятся через пробел или по одному в строке, конец ввода – Ctrl+Z (Windows) или Ctrl+D (Linux), затем Enter. После конца ввода программа завершает работу, потому что `stdin` закрыт.
+1. Обработать файл измерений (только файл из настроек; если источник – `stdin`, программа подсказывает выбрать пункт 2 или указать файл).
+2. Обработать стандартный ввод (`stdin`, только клавиатура): значения вводятся через пробел или по одному в строке, конец ввода – Ctrl+Z (Windows) или Ctrl+D (Linux), затем Enter. После конца ввода программа завершает работу, потому что `stdin` закрыт.
 3. Добавить измерение в файл: введённое значение $X$ дописывается в конец файла данных.
-4. Изменить настройки: подменю «1 – $Q_0$, 2 – допуск $\Delta$, 3 – размер окна FIFO (1–100), 4 – источник данных (имя файла без пробелов, `-` – `stdin`), 5 – назад». Некорректное значение отклоняется, настройка не меняется.
+4. Изменить настройки: подменю «1 – $Q_0$, 2 – допуск $\Delta$, 3 – размер окна FIFO (1–100), 4 – источник данных (имя файла без пробелов, `-` – `stdin`), 5 – назад». Некорректное значение (в том числе пустое имя файла) отклоняется, настройка не меняется.
 5. Выход.
 
 Без меню программу можно запустить с аргументом командной строки – имя файла или `-` для стандартного ввода:
@@ -351,4 +148,5 @@ abc
 - **Группа**: бИЦТ-262
 - **Дисциплина**: Основы программирования и алгоритмизации
 - **Руководитель**: О. В. Минакова
+
 
