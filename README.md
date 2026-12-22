@@ -40,37 +40,39 @@ $$
 
 ## 📊 Блок-схемы алгоритма
 
-Блок-схемы выполнены в draw.io
+Блок-схемы выполнены в draw.io. Исходники (`.drawio`) лежат в `KP_v_2/docs/drawio/`, их можно открыть и изменить на [app.diagrams.net](https://app.diagrams.net). Картинки хранятся в самом репозитории (`KP_v_2/docs/`).
 
 ### 1. Обработка одного измерения: X → f(X) → Q → CONTROL → STATE
 
-![1. Обработка одного измерения: X → f(X) → Q → CONTROL → STATE](docs/flowchart-1-measurement.png)
+![1. Обработка одного измерения: X → f(X) → Q → CONTROL → STATE](KP_v_2/docs/flowchart-1-measurement.png)
 
-Исходник: [`docs/drawio/flowchart-1-measurement.drawio`](docs/drawio/flowchart-1-measurement.drawio)
+Исходник: [`KP_v_2/docs/drawio/flowchart-1-measurement.drawio`](KP_v_2/docs/drawio/flowchart-1-measurement.drawio)
 
 ### 2. Статистика по окну: Q[] → заданный интервал → STATISTICS
 
-![2. Статистика по окну: Q[] → заданный интервал → STATISTICS](docs/flowchart-2-statistics.png)
+![2. Статистика по окну: Q[] → заданный интервал → STATISTICS](KP_v_2/docs/flowchart-2-statistics.png)
 
-Исходник: [`docs/drawio/flowchart-2-statistics.drawio`](docs/drawio/flowchart-2-statistics.drawio)
+Исходник: [`KP_v_2/docs/drawio/flowchart-2-statistics.drawio`](KP_v_2/docs/drawio/flowchart-2-statistics.drawio)
 
 ### 3. Главное меню и диалог с пользователем
 
-![3. Главное меню и диалог с пользователем](docs/flowchart-3-menu.png)
+![3. Главное меню и диалог с пользователем](KP_v_2/docs/flowchart-3-menu.png)
 
-Исходник: [`docs/drawio/flowchart-3-menu.drawio`](docs/drawio/flowchart-3-menu.drawio)
+Исходник: [`KP_v_2/docs/drawio/flowchart-3-menu.drawio`](KP_v_2/docs/drawio/flowchart-3-menu.drawio)
 
 ### 4. Чтение источника данных (файл или stdin)
 
-![4. Чтение источника данных (файл или stdin)](docs/flowchart-4-source.png)
+![4. Чтение источника данных (файл или stdin)](KP_v_2/docs/flowchart-4-source.png)
 
-Исходник: [`docs/drawio/flowchart-4-source.drawio`](docs/drawio/flowchart-4-source.drawio)
+Исходник: [`KP_v_2/docs/drawio/flowchart-4-source.drawio`](KP_v_2/docs/drawio/flowchart-4-source.drawio)
 
 ## 🖼️ Скриншот работы
 
 Запуск программы, пункт меню «Обработать файл измерений» для `test_data.txt`:
 
-![Обработка test_data.txt](docs/screenshot.png)
+![Обработка test_data.txt](KP_v_2/docs/screenshot.png)
+
+
 
 ## 💻 Структура программы
 Исходные файлы лежат в папке `KP_v_2`:
