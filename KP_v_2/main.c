@@ -1,201 +1,80 @@
 /**
- * @file main.c
- * @brief Меню, настройки и запуск обработки измерений скорости перемешивания.
- *
- * Запуск с аргументом (KP_v_2.exe имя_файла или KP_v_2.exe -) сразу
- * обрабатывает файл или stdin и завершается, без меню.
+ * @file process.h
+ * @brief Константы, типы и функции расчёта Q(X), контроля допуска и обработки данных.
  */
-#ifdef _MSC_VER
-#define _CRT_SECURE_NO_WARNINGS /* только для MSVC: scanf/fopen помечены как небезопасные */
-#endif
+#ifndef PROCESS_H
+#define PROCESS_H
 
-#include <locale.h>
-#include <stdio.h>
-#include "process.h"
+#include <string.h>
 
-#define MENU_PROCESS 1
-#define MENU_STDIN 2
-#define MENU_ADD 3
-#define MENU_SETTINGS 4
-#define MENU_EXIT 5
+/* Границы участков функции Q(X) и её коэффициенты */
+#define X_LOW 140.0
+#define X_HIGH 180.0
+#define COEF_QUAD 18.0
+#define OFFSET_QUAD 8.0
+#define COEF_SQRT 2.0
+#define OFFSET_SQRT 42.0
+#define COEF_LIN 3.0
+#define OFFSET_LIN 60.0
 
-#define SET_Q0 1
-#define SET_TOLERANCE 2
-#define SET_WINDOW 3
-#define SET_FILE 4
-#define SET_BACK 5
+/* Настройки по умолчанию */
+#define DEFAULT_Q0 50.0
+#define DEFAULT_TOLERANCE 5.0
+#define DEFAULT_WINDOW 5
+#define DEFAULT_FILENAME "test_data.txt"
 
-/* Показывает настройки и меняет одну из них. Неверное значение не применяется. */
-static void edit_settings(Config* cfg) {
-    int choice = 0;
-    int new_window = 0;
-    double new_value = 0.0;
+/* Ограничения и служебные значения */
+#define MAX_NAME 256            /* размер буфера имени файла */
+#define MAX_WINDOW 100          /* наибольший размер окна FIFO */
+#define PERCENT 100.0
+#define STDIN_NAME "-"          /* имя источника "стандартный ввод" */
 
-    printf("\n--- Настройки ---\n");
-    printf("%d. Q0 (сейчас %.2f)\n", SET_Q0, cfg->q0);
-    printf("%d. Допуск (сейчас +/- %.2f)\n", SET_TOLERANCE, cfg->tolerance);
-    printf("%d. Размер окна FIFO (сейчас %d)\n", SET_WINDOW, cfg->window_size);
-    printf("%d. Источник данных (сейчас %s)\n", SET_FILE,
-        IS_STDIN(cfg->filename) ? "стандартный ввод (stdin)" : cfg->filename);
-    printf("%d. Назад\n", SET_BACK);
-    printf("Что изменить (%d-%d): ", SET_Q0, SET_BACK);
+/* Источник данных - стандартный ввод, а не файл */
+#define IS_STDIN(name) (strcmp((name), STDIN_NAME) == 0)
 
-    (void)scanf("%d", &choice);
-    switch (choice) {
-    case SET_Q0:
-        printf("Новое Q0: ");
-        if (scanf("%lf", &new_value) == 1) {
-            cfg->q0 = new_value;
-        }
-        else {
-            fprintf(stderr, "Некорректное число, Q0 не изменено.\n");
-        }
-        break;
+/* Состояние контролируемого параметра */
+typedef enum {
+    STATE_DEVIATION = 0,
+    STATE_NORM = 1
+} State;
 
-    case SET_TOLERANCE:
-        printf("Новый допуск (не меньше 0): ");
-        if (scanf("%lf", &new_value) == 1 && new_value >= 0.0) {
-            cfg->tolerance = new_value;
-        }
-        else {
-            fprintf(stderr, "Допуск должен быть неотрицательным числом, значение не изменено.\n");
-        }
-        break;
+/* Настройки контроля */
+typedef struct {
+    double q0;
+    double tolerance;
+    int window_size;
+    char filename[MAX_NAME];
+} Config;
 
-    case SET_WINDOW:
-        printf("Новый размер окна (1-%d): ", MAX_WINDOW);
-        if (scanf("%d", &new_window) == 1 && new_window >= 1 && new_window <= MAX_WINDOW) {
-            cfg->window_size = new_window;
-        }
-        else {
-            fprintf(stderr, "Недопустимый размер окна, значение не изменено.\n");
-        }
-        break;
+/* Скользящее окно FIFO на кольцевом буфере */
+typedef struct {
+    double data[MAX_WINDOW];
+    int head;
+    int count;
+} Window;
 
-    case SET_FILE:
-        printf("Имя файла без пробелов ('%s' - читать из stdin): ", STDIN_NAME);
-        if (scanf("%255s", cfg->filename) != 1) {
-            fprintf(stderr, "Имя не введено, настройка не изменена.\n");
-        }
-        break;
+/* Статистика по окну. Интервал попадания в норму совпадает с допуском:
+   [q0 - tolerance; q0 + tolerance] */
+typedef struct {
+    double average;
+    double percentage;
+    int in_range;
+    int count;
+} Statistics;
 
-    case SET_BACK:
-        break;
+/* Настройки */
+void init_config(Config* cfg);
 
-    default:
-        fprintf(stderr, "Неверный выбор.\n");
-        break;
-    }
-    (void)scanf("%*[^\n]"); /* отбросить остаток строки после введённого значения */
-}
+/* Расчёт и контроль */
+double calc_quality(double x);
+double calc_deviation(double q, double q0, double tolerance);
+State control_state(double q, double q0, double tolerance);
+void add_to_window(Window* window, int window_size, double q);
+Statistics calc_statistics(const Window* window, double q0, double tolerance);
 
-/* Запрашивает X и дописывает его в файл данных. */
-static void add_measurement(const Config* cfg) {
-    double x = 0.0;
+/* Вывод и обработка источника данных */
+void print_result(double x, double q, const Config* cfg);
+int process_source(const Config* cfg);
+int append_measurement(const Config* cfg, double x);
 
-    if (IS_STDIN(cfg->filename)) {
-        fprintf(stderr, "Источник данных - stdin, запись невозможна. Укажите файл в настройках.\n");
-        return;
-    }
-    printf("Введите значение X для записи в '%s': ", cfg->filename);
-    if (scanf("%lf", &x) != 1) {
-        fprintf(stderr, "Некорректное число, файл не изменён.\n");
-        (void)scanf("%*[^\n]");
-        return;
-    }
-    if (append_measurement(cfg, x) == 0) {
-        printf("Значение %.10g записано в файл '%s'.\n", x, cfg->filename);
-    }
-    else {
-        fprintf(stderr, "ОШИБКА: не удалось записать в файл '%s'.\n", cfg->filename);
-    }
-}
-
-int main(int argc, char* argv[]) {
-    Config cfg;
-    Config stdin_cfg;
-    int choice = 0;
-    int scan_result = 0;
-    int running = 1;
-
-    if (setlocale(LC_ALL, "rus") == NULL) {
-        fprintf(stderr, "Предупреждение: локаль 'rus' недоступна, русский текст может отображаться неверно.\n");
-    }
-    setlocale(LC_NUMERIC, "C"); /* дробная часть - точка, независимо от локали */
-
-    init_config(&cfg);
-
-    if (argc > 1) {
-        if (snprintf(cfg.filename, sizeof(cfg.filename), "%s", argv[1]) >= (int)sizeof(cfg.filename)) {
-            fprintf(stderr, "ОШИБКА: слишком длинное имя файла.\n");
-            return 1;
-        }
-        return process_source(&cfg) == 0 ? 0 : 1;
-    }
-
-    printf("Программа мониторинга скорости перемешивания в реакторе.\n");
-    printf("Читает значения X из файла или stdin, вычисляет показатель качества Q(X),\n");
-    printf("контролирует попадание Q в допуск и считает статистику по окну.\n");
-
-    while (running) {
-        printf("\n=== МЕНЮ МОНИТОРИНГА СКОРОСТИ ПЕРЕМЕШИВАНИЯ ===\n");
-        printf("%d. Обработать файл измерений\n", MENU_PROCESS);
-        printf("%d. Обработать стандартный ввод (stdin)\n", MENU_STDIN);
-        printf("%d. Добавить измерение в файл\n", MENU_ADD);
-        printf("%d. Изменить настройки (Q0, допуск, окно, файл)\n", MENU_SETTINGS);
-        printf("%d. Выход\n", MENU_EXIT);
-        printf("=========================================\n");
-        printf("Выберите действие (%d-%d): ", MENU_PROCESS, MENU_EXIT);
-
-        scan_result = scanf("%d", &choice);
-        if (scan_result == EOF) {
-            printf("\nВвод завершён. Работа программы окончена.\n");
-            break;
-        }
-        if (scan_result != 1) {
-            fprintf(stderr, "Некорректный ввод. Попробуйте снова.\n");
-            (void)scanf("%*[^\n]"); /* отбросить неверную строку */
-            continue;
-        }
-
-        switch (choice) {
-        case MENU_PROCESS:
-            if (IS_STDIN(cfg.filename)) {
-                fprintf(stderr, "Источник данных - stdin. Выберите пункт %d или укажите файл в настройках.\n",
-                    MENU_STDIN);
-            }
-            else {
-                (void)process_source(&cfg);
-            }
-            break;
-
-        case MENU_STDIN:
-            stdin_cfg = cfg;
-            snprintf(stdin_cfg.filename, sizeof(stdin_cfg.filename), "%s", STDIN_NAME);
-            printf("Введите значения X через пробел или по одному в строке. "
-                "Конец ввода: Ctrl+Z (Windows) или Ctrl+D (Linux), затем Enter.\n");
-            (void)process_source(&stdin_cfg);
-            running = 0; /* после конца ввода stdin больше читать нельзя */
-            break;
-
-        case MENU_ADD:
-            add_measurement(&cfg);
-            break;
-
-        case MENU_SETTINGS:
-            edit_settings(&cfg);
-            break;
-
-        case MENU_EXIT:
-            printf("Завершение работы программы.\n");
-            running = 0;
-            break;
-
-        default:
-            fprintf(stderr, "Неверный выбор. Введите число от %d до %d.\n",
-                MENU_PROCESS, MENU_EXIT);
-            break;
-        }
-    }
-    return 0;
-}
+#endif /* PROCESS_H */
