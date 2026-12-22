@@ -1,10 +1,9 @@
 /**
  * @file main.c
- * @brief Диалог с пользователем: меню, настройки и запуск обработки измерений.
+ * @brief Меню, настройки и запуск обработки измерений температуры пара.
  *
- * Запуск без аргументов открывает меню. Запуск с аргументом
- * (`KP_v_2.exe имя_файла` или `KP_v_2.exe -`) сразу обрабатывает файл или
- * стандартный ввод и завершается - так удобно использовать перенаправление ввода.
+ * Запуск с аргументом (KP_v_2.exe имя_файла или KP_v_2.exe -) сразу
+ * обрабатывает файл или stdin и завершается, без меню.
  */
 #ifdef _MSC_VER
 #define _CRT_SECURE_NO_WARNINGS /* только для MSVC: scanf/fopen помечены как небезопасные */
@@ -26,16 +25,8 @@
 #define SET_FILE 4
 #define SET_BACK 5
 
- /**
-  * @brief Показывает текущие настройки и по выбору пользователя меняет одну из них.
-  *
-  * Некорректные значения отклоняются с сообщением в stderr, настройка при этом
-  * не меняется. Имя файла вводится без пробелов, "-" означает stdin.
-  *
-  * @param cfg Настройки, которые изменяются.
-  * @return 1 - ввод продолжается; 0 - достигнут конец ввода.
-  */
-static int edit_settings(Config* cfg) {
+/* Показывает настройки и меняет одну из них. Неверное значение не применяется. */
+static void edit_settings(Config* cfg) {
     int choice = 0;
     int new_window = 0;
     double new_value = 0.0;
@@ -49,9 +40,7 @@ static int edit_settings(Config* cfg) {
     printf("%d. Назад\n", SET_BACK);
     printf("Что изменить (%d-%d): ", SET_Q0, SET_BACK);
 
-    if (scanf("%d", &choice) == EOF) {
-        return 0;
-    }
+    (void)scanf("%d", &choice);
     switch (choice) {
     case SET_Q0:
         printf("Новое Q0: ");
@@ -86,8 +75,7 @@ static int edit_settings(Config* cfg) {
     case SET_FILE:
         printf("Имя файла без пробелов ('%s' - читать из stdin): ", STDIN_NAME);
         if (scanf("%255s", cfg->filename) != 1) {
-            snprintf(cfg->filename, sizeof(cfg->filename), "%s", DEFAULT_FILENAME);
-            fprintf(stderr, "Имя не введено, выбран файл по умолчанию.\n");
+            fprintf(stderr, "Имя не введено, настройка не изменена.\n");
         }
         break;
 
@@ -98,17 +86,10 @@ static int edit_settings(Config* cfg) {
         fprintf(stderr, "Неверный выбор.\n");
         break;
     }
-    scanf("%*[^\n]"); /* отбросить остаток строки после введённого значения */
-    return 1;
+    (void)scanf("%*[^\n]"); /* отбросить остаток строки после введённого значения */
 }
 
-/**
- * @brief Запрашивает значение X и дописывает его в файл данных.
- *
- * Некорректное число отклоняется, файл при этом не меняется.
- *
- * @param cfg Настройки (имя файла данных).
- */
+/* Запрашивает X и дописывает его в файл данных. */
 static void add_measurement(const Config* cfg) {
     double x = 0.0;
 
@@ -119,7 +100,7 @@ static void add_measurement(const Config* cfg) {
     printf("Введите значение X для записи в '%s': ", cfg->filename);
     if (scanf("%lf", &x) != 1) {
         fprintf(stderr, "Некорректное число, файл не изменён.\n");
-        scanf("%*[^\n]");
+        (void)scanf("%*[^\n]");
         return;
     }
     if (append_measurement(cfg, x) == 0) {
@@ -173,17 +154,15 @@ int main(int argc, char* argv[]) {
         }
         if (scan_result != 1) {
             fprintf(stderr, "Некорректный ввод. Попробуйте снова.\n");
-            scanf("%*[^\n]"); /* отбросить неверную строку */
+            (void)scanf("%*[^\n]"); /* отбросить неверную строку */
             continue;
         }
 
         switch (choice) {
         case MENU_PROCESS:
             if (IS_STDIN(cfg.filename)) {
-                printf("Введите значения X через пробел или по одному в строке. "
-                    "Конец ввода: Ctrl+Z (Windows) или Ctrl+D (Linux), затем Enter.\n");
-                (void)process_source(&cfg);
-                running = 0; /* после конца ввода stdin больше читать нельзя */
+                fprintf(stderr, "Источник данных - stdin. Выберите пункт %d или укажите файл в настройках.\n",
+                    MENU_STDIN);
             }
             else {
                 (void)process_source(&cfg);
@@ -204,7 +183,7 @@ int main(int argc, char* argv[]) {
             break;
 
         case MENU_SETTINGS:
-            running = edit_settings(&cfg);
+            edit_settings(&cfg);
             break;
 
         case MENU_EXIT:
