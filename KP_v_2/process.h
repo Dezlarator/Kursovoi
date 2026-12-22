@@ -1,16 +1,13 @@
 /**
  * @file process.h
- * @brief Расчёт показателя качества Q(X), контроль допуска и статистика по окну.
- *
- * Модуль не зависит от меню: функции расчёта и контроля ничего не выводят и не
- * запрашивают. Вывод выполняют только print_result() и process_source().
+ * @brief Константы, типы и функции расчёта Q(X), контроля допуска и обработки данных.
  */
 #ifndef PROCESS_H
 #define PROCESS_H
 
 #include <string.h>
 
- /* Границы участков кусочной функции Q(X) и её коэффициенты */
+/* Границы участков функции Q(X) и её коэффициенты */
 #define X_LOW 140.0
 #define X_HIGH 180.0
 #define COEF_QUAD 18.0
@@ -32,16 +29,16 @@
 #define PERCENT 100.0
 #define STDIN_NAME "-"          /* имя источника "стандартный ввод" */
 
-/** Проверка: источник данных - стандартный ввод, а не файл. */
+/* Источник данных - стандартный ввод, а не файл */
 #define IS_STDIN(name) (strcmp((name), STDIN_NAME) == 0)
 
-/** Состояние контролируемого параметра. */
+/* Состояние контролируемого параметра */
 typedef enum {
     STATE_DEVIATION = 0,
     STATE_NORM = 1
 } State;
 
-/** Настройки контроля. */
+/* Настройки контроля */
 typedef struct {
     double q0;
     double tolerance;
@@ -49,14 +46,15 @@ typedef struct {
     char filename[MAX_NAME];
 } Config;
 
-/** Скользящее окно FIFO на кольцевом буфере. */
+/* Скользящее окно FIFO на кольцевом буфере */
 typedef struct {
     double data[MAX_WINDOW];
     int head;
     int count;
 } Window;
 
-/** Статистика по значениям окна. */
+/* Статистика по окну. Интервал попадания в норму совпадает с допуском:
+   [q0 - tolerance; q0 + tolerance] */
 typedef struct {
     double average;
     double percentage;
