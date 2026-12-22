@@ -1,6 +1,6 @@
 /**
  * @file process.c
- * @brief Реализация расчёта Q(X), контроля допуска, окна FIFO и обработки источника данных.
+ * @brief Расчёт Q(X), контроль допуска, окно FIFO, чтение данных и запись в файл.
  */
 #ifdef _MSC_VER
 #define _CRT_SECURE_NO_WARNINGS /* только для MSVC: fopen/fscanf помечены как небезопасные */
@@ -11,11 +11,7 @@
 
 #include "process.h"
 
- /**
-  * @brief Записывает в настройки значения по умолчанию.
-  *
-  * @param cfg Настройки, которые заполняются.
-  */
+/* Настройки по умолчанию. */
 void init_config(Config* cfg) {
     cfg->q0 = DEFAULT_Q0;
     cfg->tolerance = DEFAULT_TOLERANCE;
@@ -23,15 +19,7 @@ void init_config(Config* cfg) {
     snprintf(cfg->filename, sizeof(cfg->filename), "%s", DEFAULT_FILENAME);
 }
 
-/**
- * @brief Вычисляет показатель качества Q(X) по кусочной функции.
- *
- * Q = (X-140)^2/18 + 8 при X < 140; 2*sqrt(X-140) + 42 при 140 <= X <= 180;
- * 3*(X-180) + 60 при X > 180.
- *
- * @param x Температура пара.
- * @return Значение показателя качества.
- */
+/* Показатель качества Q(X): три участка по температуре пара X. */
 double calc_quality(double x) {
     if (x < X_LOW) {
         return (x - X_LOW) * (x - X_LOW) / COEF_QUAD + OFFSET_QUAD;
@@ -44,50 +32,25 @@ double calc_quality(double x) {
     }
 }
 
-/**
- * @brief Считает, насколько Q выходит за допустимый диапазон [q0 - tol; q0 + tol].
- *
- * @param q         Показатель качества.
- * @param q0        Целевое значение.
- * @param tolerance Допуск (неотрицательный).
- * @return 0 - Q в допуске; положительное число - Q выше верхней границы на эту
- *         величину; отрицательное - Q ниже нижней границы.
- */
+/* Выход Q за допуск [q0 - tolerance; q0 + tolerance]:
+   0 - в допуске, > 0 - выше верхней границы, < 0 - ниже нижней. */
 double calc_deviation(double q, double q0, double tolerance) {
-    double lower_bound = q0 - tolerance;
-    double upper_bound = q0 + tolerance;
-
-    if (q > upper_bound) {
-        return q - upper_bound;
+    if (q > q0 + tolerance) {
+        return q - (q0 + tolerance);
     }
-    if (q < lower_bound) {
-        return q - lower_bound;
+    if (q < q0 - tolerance) {
+        return q - (q0 - tolerance);
     }
     return 0.0;
 }
 
-/**
- * @brief Определяет состояние параметра: попадает ли Q в допуск.
- *
- * @param q         Показатель качества.
- * @param q0        Целевое значение.
- * @param tolerance Допуск.
- * @return STATE_NORM - Q в диапазоне, включая границы; иначе STATE_DEVIATION.
- */
+/* Состояние: норма, если Q в допуске (calc_deviation вернула 0). */
 State control_state(double q, double q0, double tolerance) {
     return calc_deviation(q, q0, tolerance) == 0.0 ? STATE_NORM : STATE_DEVIATION;
 }
 
-/**
- * @brief Добавляет значение в окно FIFO (кольцевой буфер, без сдвига элементов).
- *
- * Пока окно не заполнено, значение дописывается в конец; после заполнения оно
- * заменяет самое старое. Сложность - O(1).
- *
- * @param window      Окно (перед первым вызовом обнулено).
- * @param window_size Размер окна (1..MAX_WINDOW).
- * @param q           Новое значение Q.
- */
+/* Окно FIFO (кольцевой буфер): пока окно не полное - дописываем в конец,
+   потом новое значение заменяет самое старое. */
 void add_to_window(Window* window, int window_size, double q) {
     if (window->count < window_size) {
         window->data[window->count] = q;
@@ -99,14 +62,8 @@ void add_to_window(Window* window, int window_size, double q) {
     }
 }
 
-/**
- * @brief Считает среднее значение Q и долю попаданий в допуск по окну.
- *
- * @param window    Окно со значениями Q.
- * @param q0        Целевое значение.
- * @param tolerance Допуск.
- * @return Статистика; при пустом окне все поля равны нулю.
- */
+/* Статистика по окну: среднее Q и доля значений, попавших в допуск
+   [q0 - tolerance; q0 + tolerance]. */
 Statistics calc_statistics(const Window* window, double q0, double tolerance) {
     Statistics stats = { 0.0, 0.0, 0, 0 };
     double sum = 0.0;
@@ -124,21 +81,10 @@ Statistics calc_statistics(const Window* window, double q0, double tolerance) {
     stats.count = window->count;
     stats.average = sum / window->count;
     stats.percentage = PERCENT * stats.in_range / window->count;
-
     return stats;
 }
 
-/**
- * @brief Печатает строку таблицы: X, Q(X) и состояние с причиной отклонения.
- *
- * Состояние и величину выхода за допуск функция определяет сама по Q и
- * настройкам. При отклонении указываются направление (выше/ниже допуска)
- * и величина выхода за ближайшую границу диапазона.
- *
- * @param x   Исходное значение.
- * @param q   Показатель качества для этого X.
- * @param cfg Настройки контроля (Q0 и допуск).
- */
+/* Строка таблицы: X, Q(X) и состояние (норма или отклонение). */
 void print_result(double x, double q, const Config* cfg) {
     double deviation = calc_deviation(q, cfg->q0, cfg->tolerance);
 
@@ -151,26 +97,16 @@ void print_result(double x, double q, const Config* cfg) {
     }
 }
 
-/**
- * @brief Обрабатывает все измерения из файла или stdin и печатает отчёт.
- *
- * Источник - stdin, если имя равно "-"; иначе открывается файл. Значения
- * читаются по одному через fscanf (X -> Q -> контроль -> вывод -> следующая
- * запись), массив измерений не создаётся. Значения могут стоять в строке по
- * одному или через пробел; пустые строки пропускаются сами. Нечисловое слово
- * считается некорректной записью и пропускается. В конце печатаются итоги и
- * статистика по окну.
- *
- * @param cfg Настройки контроля.
- * @return 0 - обработка завершена; -1 - файл не открыт.
- */
+/* Читает значения X из файла (или stdin, если имя "-"), для каждого считает
+   Q(X) и печатает строку таблицы, в конце печатает статистику по окну.
+   Возвращает 0 или -1, если файл не открылся. */
 int process_source(const Config* cfg) {
     FILE* file = stdin;
     Window window = { {0.0}, 0, 0 };
-    Statistics stats;
     int read_count = 0;
     double x = 0.0;
     double q = 0.0;
+    Statistics stats;
     int total_records = 0;
     int bad_records = 0;
 
@@ -193,11 +129,10 @@ int process_source(const Config* cfg) {
 
     read_count = fscanf(file, "%lf", &x);
     while (read_count != EOF) {
-        /* x - x равно нулю только для конечного числа (не inf и не nan) */
-        if (read_count != 1 || x - x != 0.0) {
+        if (read_count != 1 || !isfinite(x)) {
             bad_records++;
             if (read_count != 1) {
-                fscanf(file, "%*s"); /* пропуск нечислового слова */
+                (void)fscanf(file, "%*s"); /* пропуск нечислового слова */
             }
         }
         else {
@@ -234,18 +169,8 @@ int process_source(const Config* cfg) {
     return 0;
 }
 
-/**
- * @brief Дописывает измерение X в конец файла данных.
- *
- * Перед значением ставится пробел, а после него - перевод строки. Так новое
- * число не склеится с последним, даже если в конце файла не было перевода
- * строки, а при чтении через fscanf лишние пробелы не мешают. Существующее
- * содержимое не изменяется. Если файла нет, он создаётся.
- *
- * @param cfg Настройки (имя файла данных; stdin не допускается).
- * @param x   Записываемое значение.
- * @return 0 - значение записано; -1 - источник stdin или файл не открыт.
- */
+/* Дописывает X в конец файла. Пробел перед числом не даёт ему склеиться
+   с последним значением, если в файле нет перевода строки в конце. */
 int append_measurement(const Config* cfg, double x) {
     FILE* file = NULL;
 
