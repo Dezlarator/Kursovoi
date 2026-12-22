@@ -19,7 +19,7 @@ void init_config(Config* cfg) {
     snprintf(cfg->filename, sizeof(cfg->filename), "%s", DEFAULT_FILENAME);
 }
 
-/* Показатель качества Q(X): три участка по температуре пара X. */
+/* Показатель качества Q(X): три участка по скорости перемешивания X. */
 double calc_quality(double x) {
     if (x < X_LOW) {
         return (x - X_LOW) * (x - X_LOW) / COEF_QUAD + OFFSET_QUAD;
