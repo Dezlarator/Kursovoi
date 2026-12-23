@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file process.c
  * @brief Реализация расчёта Q(X), контроля допуска, окна FIFO и обработки источника данных.
  */
@@ -108,22 +108,28 @@ int parse_int(const char* text, int* value) {
  *         длинная; READ_END - данные закончились.
  */
 ReadStatus read_measurement(FILE* file, double* x) {
-    char line[MAX_LINE_LEN];
-    LineStatus status = LINE_OK;
+    int scan_result = 0;
 
-    while ((status = read_line(file, line, sizeof(line))) != LINE_EOF) {
-        /* Блокнот может добавить в начало файла метку UTF-8 (BOM) - убираем её. */
-        if (strncmp(line, UTF8_BOM, strlen(UTF8_BOM)) == 0) {
-            memmove(line, line + strlen(UTF8_BOM), strlen(line + strlen(UTF8_BOM)) + 1);
-        }
-        if (status == LINE_TRUNCATED) {
+    scan_result = fscanf(file, "%lf", x);
+
+    if (scan_result == EOF) {
+        return READ_END;
+    }
+
+    if (scan_result == 1) {
+        if (!isfinite(*x)) {
             return READ_BAD;
         }
-        if (line[strspn(line, " \t\r")] != '\0') {
-            return parse_double(line, x) ? READ_OK : READ_BAD;
-        }
+        return READ_OK;
     }
-    return READ_END;
+
+    /*
+     * Некорректный токен нужно пропустить, иначе следующий вызов
+     * fscanf() снова будет читать тот же самый символ.
+     */
+    fscanf(file, "%*s");
+
+    return READ_BAD;
 }
 
 /**
